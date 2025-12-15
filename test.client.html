@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>OpenPi WebSocket Tester</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; }
+        #log { background: #f0f0f0; padding: 10px; height: 300px; overflow-y: scroll; border: 1px solid #ccc; }
+        .status { font-weight: bold; color: red; }
+    </style>
+</head>
+<body>
+    <h2>OpenPi Web 测试端</h2>
+    <div>状态: <span id="status" class="status">未连接</span></div>
+    <br>
+    <button onclick="connect()">1. 连接服务器</button>
+    <button onclick="sendMockInput()">2. 发送模拟数据 (Aloha格式)</button>
+    <br><br>
+    <div id="log"></div>
+
+    <script>
+        let ws;
+        
+        function log(msg) {
+            const div = document.getElementById('log');
+            div.innerHTML += `<div>${msg}</div>`;
+            div.scrollTop = div.scrollHeight;
+        }
+
+        function connect() {
+            // 连接到本地 Python 服务器 (确保 mock_ws_server.py 正在运行)
+            ws = new WebSocket("ws://localhost:8765");
+            
+            ws.onopen = function() {
+                document.getElementById('status').innerText = "已连接 (Connected)";
+                document.getElementById('status').style.color = "green";
+                log(">>> WebSocket 连接成功！");
+            };
+            
+            ws.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                log(`<strong>收到回复:</strong>`);
+                if(data.actions) {
+                    log(` - Actions Shape: (${data.actions.length} steps, ${data.actions[0].length} dims)`);
+                    log(` - 第一步数据: [${data.actions[0].slice(0, 4)}...]`);
+                } else {
+                    log(` - 未知格式: ${event.data}`);
+                }
+            };
+            
+            ws.onclose = function() { 
+                document.getElementById('status').innerText = "已断开"; 
+                document.getElementById('status').style.color = "red";
+            };
+        }
+
+        function sendMockInput() {
+            if(!ws || ws.readyState !== 1) return alert("请先连接服务器！");
+            
+            const payload = {
+                "prompt": "pick up the apple",
+                "state": Array(14).fill(0.1), 
+                "images": {
+                    "cam_high": "fake_data",
+                    "cam_low": "fake_data",
+                    "cam_left_wrist": "fake_data",
+                    "cam_right_wrist": "fake_data"
+                }
+            };
+            ws.send(JSON.stringify(payload));
+            log(">>> 已发送 Aloha 风格模拟输入...");
+        }
+    </script>
+</body>
+</html>
